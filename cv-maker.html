@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV Maker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+  :root { --primary:#004f90; --ink:#1d2730; --muted:#5b6770; --line:#d5dbe0; --bg:#eef1f3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  .app { display:grid; grid-template-columns:minmax(320px,430px) 1fr; gap:24px; padding:24px; max-width:1350px; margin:0 auto; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:20px; height:calc(100vh - 48px); overflow:auto; position:sticky; top:24px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .hint { color:var(--muted); font-size:13px; margin:0 0 14px; }
+  fieldset { border:0; border-top:1px solid var(--line); margin:0; padding:12px 0; }
+  legend { font-weight:700; font-size:15px; padding:0 8px 0 0; color:var(--primary); }
+  label { display:block; font-size:12.5px; color:var(--muted); margin:8px 0 3px; }
+  input, textarea { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:5px; font:inherit; font-size:14px; color:var(--ink); }
+  input:focus, textarea:focus, button:focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+  textarea { resize:vertical; min-height:64px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .entry { border:1px solid var(--line); border-radius:6px; padding:4px 12px 12px; margin-bottom:10px; background:#fafbfb; }
+  button { font:inherit; font-size:14px; padding:8px 14px; border-radius:5px; border:1px solid var(--primary); background:#fff; color:var(--primary); cursor:pointer; }
+  button.primary { background:var(--primary); color:#fff; }
+  button.danger { border-color:#b3261e; color:#b3261e; font-size:12px; padding:4px 10px; margin-top:10px; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+
+  /* CV sheet: same layout as the LaTeX CV (US Letter, 9.5pt, blue section rules) */
+  .sheet { background:#fff; width:8.5in; max-width:100%; margin:0 auto; padding:0.8cm 1.2cm; border:1px solid var(--line); border-radius:3px;
+           font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Arial,sans-serif; font-size:9.5pt; line-height:1.28; color:#000; min-height:11in; }
+  .sheet a { color:var(--primary); text-decoration:none; }
+  .hd { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:2px; }
+  .cv-name { font-size:22pt; line-height:1.1; font-weight:700; color:var(--primary); text-transform:uppercase; }
+  .cv-title { font-size:11pt; font-weight:600; color:var(--primary); margin-top:1px; }
+  .cv-contact { font-size:8.5pt; margin-top:5px; line-height:1.5; }
+  .photo { width:2.8cm; height:2.8cm; object-fit:cover; flex:none; }
+  .sheet h2 { display:flex; align-items:center; gap:6px; font-size:12pt; font-weight:700; color:var(--primary); margin:9px 0 4px; }
+  .sheet h2::after { content:""; flex:1; height:0.8pt; background:var(--primary); }
+  .it + .it { margin-top:4px; }
+  .cv-line { display:flex; justify-content:space-between; gap:10px; }
+  .cv-line b { font-weight:700; }
+  .cv-line .r { white-space:nowrap; }
+  .gray { font-size:8pt; color:gray; }
+  .sheet ul { margin:2px 0 0; padding-left:12pt; list-style:none; }
+  .sheet li { position:relative; margin:1.5pt 0; }
+  .sheet li::before { content:"\2022"; position:absolute; left:-10pt; }
+  .sheet p { margin:0; }
+
+  @media (max-width:950px) { .app { grid-template-columns:1fr; } .panel { position:static; height:auto; } .sheet { padding:20px 16px; min-height:0; } }
+  @media print {
+    @page { size:letter; margin:8mm 12mm 7mm; }
+    body { background:#fff; }
+    .panel { display:none; }
+    .app { display:block; padding:0; max-width:none; }
+    .sheet { border:0; padding:0; width:auto; min-height:0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <form class="panel" id="form" onsubmit="return false">
+    <h1>CV Maker</h1>
+    <p class="hint">Fill in the form and the CV updates on the right. Click Download PDF when done.</p>
+
+    <fieldset><legend>Personal details</legend>
+      <label>Full name</label><input id="name">
+      <label>Job title (optional, shown under your name)</label><input id="title" placeholder="Full Stack Software Engineer">
+      <div class="row">
+        <div><label>Email</label><input id="email" type="email"></div>
+        <div><label>Phone</label><input id="phone"></div>
+      </div>
+      <label>Location</label><input id="location" placeholder="Dhaka, Bangladesh">
+      <label>Website</label><input id="website">
+      <div class="row">
+        <div><label>LinkedIn</label><input id="linkedin" placeholder="linkedin.com/in/..."></div>
+        <div><label>GitHub</label><input id="github" placeholder="github.com/..."></div>
+      </div>
+      <label>Photo (optional, many ATS and recruiters prefer none)</label>
+      <input id="photoFile" type="file" accept="image/*">
+      <button type="button" class="danger" onclick="photo=''; $('photoFile').value=''; render()">Remove photo</button>
+    </fieldset>
+
+    <fieldset><legend>Professional summary</legend>
+      <textarea id="summary" style="min-height:120px"></textarea>
+    </fieldset>
+
+    <fieldset><legend>Work experience</legend>
+      <div id="experience"></div>
+      <button type="button" onclick="addEntry('experience')">Add job</button>
+    </fieldset>
+
+    <fieldset><legend>Technical skills</legend>
+      <label>One group per line, like "Backend: Laravel, Node.js"</label>
+      <textarea id="skills" style="min-height:130px"></textarea>
+    </fieldset>
+
+    <fieldset><legend>Projects</legend>
+      <div id="projects"></div>
+      <button type="button" onclick="addEntry('projects')">Add project</button>
+    </fieldset>
+
+    <fieldset><legend>Education</legend>
+      <div id="education"></div>
+      <button type="button" onclick="addEntry('education')">Add education</button>
+    </fieldset>
+
+    <fieldset><legend>Additional information</legend>
+      <label>One per line, like "Languages: English, Bengali"</label>
+      <textarea id="extras"></textarea>
+    </fieldset>
+
+    <div class="actions">
+      <button type="button" class="primary" onclick="window.print()">Download PDF</button>
+      <button type="button" onclick="loadSample()">Load sample CV</button>
+      <button type="button" onclick="resetAll()">Clear all</button>
+    </div>
+  </form>
+
+  <main><div class="sheet" id="cv"></div></main>
+</div>
+
+<script>
+// Each section is a list of rows; each row is a list of [key, label, type] fields.
+const SECTIONS = {
+  experience: [[['company','Company'],['role','Job title']], [['place','Location | work type']], [['start','Start'],['end','End or Present']], [['points','Bullets (one per line)','area']]],
+  projects:   [[['pname','Project name'],['year','Year']], [['stack','Technologies']], [['link','Link (optional)']], [['points','Bullets (one per line)','area']]],
+  education:  [[['degree','Degree'],['school','School']], [['start','Start'],['end','End']], [['points','Detail lines, e.g. CGPA (one per line)','area']]]
+};
+const TOP = ['name','title','email','phone','location','website','linkedin','github','summary','skills','extras'];
+const $ = id => document.getElementById(id);
+const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lines = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
+let photo = '';
+
+function field([k, label, type], data) {
+  const v = esc(data[k] || '');
+  return `<div><label>${label}</label>${type === 'area' ? `<textarea data-k="${k}">${v}</textarea>` : `<input data-k="${k}" value="${v}">`}</div>`;
+}
+function addEntry(section, data = {}) {
+  const box = document.createElement('div');
+  box.className = 'entry'; box.dataset.section = section;
+  box.innerHTML = SECTIONS[section].map(row => row.length > 1 ? `<div class="row">${row.map(f => field(f, data)).join('')}</div>` : field(row[0], data)).join('') +
+    '<button type="button" class="danger">Remove</button>';
+  box.querySelector('.danger').onclick = () => { box.remove(); render(); };
+  $(section).appendChild(box);
+  render();
+}
+function entries(section) {
+  return [...document.querySelectorAll(`.entry[data-section="${section}"]`)].map(box => {
+    const o = {}; box.querySelectorAll('[data-k]').forEach(el => o[el.dataset.k] = el.value.trim()); return o;
+  });
+}
+
+const href = (v, kind) => kind === 'mail' ? 'mailto:' + v : kind === 'tel' ? 'tel:' + v.replace(/[^+\d]/g, '') : (/^https?:/.test(v) ? v : 'https://' + v);
+const dates = e => [e.start, e.end].filter(Boolean).join(' \u2013 ');
+const bullets = s => lines(s).length ? '<ul>' + lines(s).map(l => `<li>${esc(l)}</li>`).join('') + '</ul>' : '';
+const labelled = l => { const i = l.indexOf(':'); return i > 0 ? `<p><b>${esc(l.slice(0, i + 1))}</b>${esc(l.slice(i + 1))}</p>` : `<p>${esc(l)}</p>`; };
+const sec = (title, body) => body ? `<h2>${title}</h2>${body}` : '';
+
+function render() {
+  const g = id => $(id).value.trim();
+  const items = [[g('location')], [g('email'), 'mail'], [g('phone'), 'tel'], [g('website'), 'url'], [g('linkedin'), 'url'], [g('github'), 'url']]
+    .filter(i => i[0]).map(([v, k]) => k ? `<a href="${esc(href(v, k))}">${esc(v)}</a>` : esc(v));
+  let contact = '';
+  for (let i = 0; i < items.length; i += 2) contact += `<div>${items.slice(i, i + 2).join(' &nbsp;|&nbsp; ')}</div>`;
+
+  let h = `<div class="hd"><div><div class="cv-name">${esc(g('name')) || 'Your Name'}</div>` +
+    (g('title') ? `<div class="cv-title">${esc(g('title'))}</div>` : '') +
+    `<div class="cv-contact">${contact}</div></div>` + (photo ? `<img class="photo" src="${photo}" alt="">` : '') + '</div>';
+
+  h += sec('Professional Summary', g('summary') ? `<p>${esc(g('summary'))}</p>` : '');
+  h += sec('Work Experience', entries('experience').filter(e => e.role || e.company).map(e =>
+    `<div class="it"><div class="cv-line"><span><b>${esc(e.company)}</b>${e.company && e.role ? ' | ' : ''}<i>${esc(e.role)}</i></span><span class="r">${esc(dates(e))}</span></div>` +
+    (e.place ? `<div class="gray">${esc(e.place)}</div>` : '') + bullets(e.points) + '</div>').join(''));
+  h += sec('Technical Skills', lines(g('skills')).map(labelled).join(''));
+  h += sec('Projects', entries('projects').filter(e => e.pname).map(e =>
+    `<div class="it"><div class="cv-line"><span><b>${esc(e.pname)}</b>${e.stack ? ' | <i>' + esc(e.stack) + '</i>' : ''}</span><span class="r">${esc(e.year)}</span></div>` +
+    (e.link ? `<div><a href="${esc(href(e.link))}">${esc(e.link)}</a></div>` : '') + bullets(e.points) + '</div>').join(''));
+  h += sec('Education', entries('education').filter(e => e.degree || e.school).map(e =>
+    `<div class="it"><div class="cv-line"><span><b>${esc(e.degree)}</b>${e.school ? ', ' + esc(e.school) : ''}</span><span class="r">${esc(dates(e))}</span></div>` +
+    lines(e.points).map(l => `<p>${esc(l)}</p>`).join('') + '</div>').join(''));
+  h += sec('Additional Information', lines(g('extras')).map(labelled).join(''));
+  $('cv').innerHTML = h;
+  try { localStorage.setItem('cvmaker2', JSON.stringify(collect())); } catch (e) {}
+}
+
+function collect() {
+  const d = {};   // the photo is deliberately not saved
+  TOP.forEach(k => d[k] = $(k).value);
+  Object.keys(SECTIONS).forEach(s => d[s] = entries(s));
+  return d;
+}
+function fill(d) {
+  TOP.forEach(k => $(k).value = d[k] || '');
+  Object.keys(SECTIONS).forEach(s => { $(s).innerHTML = ''; (d[s] || []).forEach(e => addEntry(s, e)); });
+  render();
+}
+function resetAll() { if (confirm('Clear everything?')) { photo = ''; $('photoFile').value = ''; fill({}); } }
+
+$('photoFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {   // centre-crop to a 400px square so the file stays small
+      const c = document.createElement('canvas'); c.width = c.height = 400;
+      const m = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 400, 400);
+      photo = c.toDataURL('image/jpeg', 0.85); render();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+};
+
+function loadSample() {
+  fill({
+    name:'Md Adlul Islam', title:'', email:'adlulislam07@gmail.com', phone:'+88 01706 144 654', location:'Kuril, Dhaka, Bangladesh',
+    website:'md-borno.netlify.app', linkedin:'linkedin.com/in/adlul-islam', github:'github.com/md-borno',
+    summary:'Full Stack Software Engineer with 1.5+ years of experience designing, building, and deploying production web and desktop applications using Laravel, Next.js, React, TypeScript, Node.js, and PostgreSQL. Delivered an offline-first POS and business management platform for live retail operations, and built real-time ISP network monitoring software that tracks OLT/PON devices, MAC/IP bindings, and optical signal levels across multi-OLT infrastructure. Own the full delivery cycle: RESTful API design, microservices, Redis caching, background queue workers, Jenkins CI/CD pipelines, and production Linux server administration (Nginx, PHP-FPM, Docker). Open to remote roles, with strong written English, an async-first workflow, and a habit of writing clean, maintainable, well-documented code.',
+    experience:[
+      {company:'Skynet', role:'Software Engineer (Full Stack & DevOps)', place:'Dhaka, Bangladesh | Hybrid/Remote', start:'Oct 2026', end:'Present',
+       points:'Engineered a real-time ISP network management and OLT/PON monitoring platform in Laravel that dynamically tracks optical signal levels, MAC/IP bindings, and subscriber status across multi-OLT production infrastructure.\nArchitected automated Jenkins CI/CD pipelines integrated with Git and Linux web servers, eliminating manual SSH deployments and reducing release times by over 75%.\nAdminister production Ubuntu Linux servers (Nginx, Apache, PHP-FPM, network routing, and firewall rules) ensuring 99.9% uptime for core ISP and billing systems.\nBuilt change-driven background pollers, scheduled cron jobs, and automated Telegram outage alerts to detect fiber degradation and hardware faults in real time.'},
+      {company:'Offshore Staffing Solutions Ltd (OSS)', role:'Full Stack Developer', place:'Dhaka, Bangladesh | Remote/Contract', start:'Apr 2026', end:'Oct 2026',
+       points:'Architected and shipped a cross-platform desktop POS and business management system using Next.js, TypeScript, and Electron.js supporting live retail and multi-counter operations.\nEngineered an offline-first local storage engine with automated background sync and conflict resolution, enabling uninterrupted billing, inventory deduction, and sales tracking during internet outages.\nDesigned modular RESTful APIs and microservices handling JWT/RBAC authentication, multi-tier pricing, real-time stock ledger updates, and financial reporting.'},
+      {company:'Sun Software Solutions & Development', role:'Junior Backend Developer (Laravel)', place:'Dhaka, Bangladesh', start:'Oct 2025', end:'Jan 2026',
+       points:'Developed and maintained RESTful backend APIs and dynamic web modules using Laravel, MySQL, and Eloquent ORM, optimizing complex relational queries to reduce API latency.\nImplemented role-based access control (RBAC), automated data validation pipelines, and third-party service integrations within an Agile Git workflow.'},
+      {company:'Wizard Software & Technology Bangladesh Ltd', role:'Software Engineer Intern (Full Stack)', place:'Dhaka, Bangladesh', start:'Jun 2025', end:'Sep 2025',
+       points:'Built modular admin dashboards with Laravel, Blade, and MySQL, automating internal reporting and streamlining daily operational workflows.\nContributed to skillio.pro, a live e-learning platform, developing responsive frontend interfaces and interactive components using React and Tailwind CSS.\nCollaborated across sprint cycles via Git and code reviews to ship UI enhancements and resolve production bugs across core platform modules.'}
+    ],
+    skills:'Languages: TypeScript, JavaScript (ES6+), PHP, Python, SQL\nBackend: Laravel, Node.js, Express.js, Livewire, RESTful APIs, Microservices, WebSockets, Queues, JWT/OAuth2\nFrontend: React.js, Next.js, Redux, Tailwind CSS, HTML5/CSS3\nDatabases & ORMs: PostgreSQL, MySQL, MongoDB, SQLite, Redis (Caching/Queues), Eloquent ORM, Prisma\nDevOps & Infrastructure: Linux (Ubuntu), Docker, Jenkins (CI/CD), GitHub Actions, Nginx, Apache, PHP-FPM, Supervisor, Cron\nTools & Testing: Git, GitHub, Bitbucket, Electron.js, Postman, PHPUnit, Jest, WebRTC/RTSP\nPractices: System Architecture, Offline-First Design, Query Optimization, Agile/Scrum, Async Remote Collaboration',
+    projects:[
+      {pname:'FTT Management \u2013 FTTX Network & ISP Operations Platform', stack:'Laravel, MySQL, JavaScript, SNMP, GIS Mapping', year:'2026', link:'github.com/md-borno/FTT_Management',
+       points:'Built an end-to-end FTTX network management platform to track OLT/ONU device inventories, fiber infrastructure, and role-based operator workflows.\nIntegrated interactive GIS mapping for fiber/device geolocation, automated SNMP and ICMP ping health monitoring, and built-in customer ticketing and billing modules.'},
+      {pname:'Camview \u2013 Real-Time Video Management System (VMS)', stack:'Laravel, WebRTC, go2rtc, RTSP/ONVIF, JavaScript', year:'2026', link:'github.com/md-borno/camview',
+       points:'Engineered a low-latency web and desktop video management platform integrating live RTSP and ONVIF IP camera streams via go2rtc and WebRTC.\nBuilt a centralized Laravel control dashboard for multi-camera grid streaming, device health monitoring, and role-based stream access control.'},
+      {pname:'Employee Activity & Workforce Monitoring System', stack:'Laravel, Blade, MySQL, JavaScript', year:'2026', link:'github.com/md-borno/screen_monitoring',
+       points:'Developed a remote workforce tracking platform featuring automated shift logging, real-time online status indicators, and an executive analytics dashboard.\nImplemented live screen-sharing streams, randomized interval screenshot capture, and client-side activity detection secured by multi-role permissions.'}
+    ],
+    education:[
+      {degree:'BSc in Computer Science & Engineering', school:'American International University-Bangladesh (AIUB)', start:'2022', end:'2025', points:'CGPA: 3.50/4.00'},
+      {degree:'Higher Secondary Certificate (HSC)', school:'Kushtia Govt. College, Kushtia', start:'', end:'2019', points:'Science | GPA: 4.67/5.00'},
+      {degree:'Secondary School Certificate (SSC)', school:'Naogaon Zilla School, Naogaon', start:'', end:'2017', points:'Science | GPA: 5.00/5.00'}
+    ],
+    extras:'Languages: English (Fluent \u2013 Professional Working Proficiency), Bengali (Native)\nCertifications: Cisco Networking Academy Coursework\nAchievements: National Finalist, BRAC Water Hackathon (Team WATER NEXT) \u2013 Engineered a smart water resource monitoring prototype'
+  });
+}
+
+$('form').addEventListener('input', render);
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('cvmaker2')); } catch (e) {}
+if (saved && (saved.name || (saved.experience || []).length)) fill(saved); else loadSample();
+</script>
+</body>
+</html>
